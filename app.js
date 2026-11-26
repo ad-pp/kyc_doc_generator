@@ -79,15 +79,47 @@ const state = {
   mdfMobile: "", mdfEmail: "",
   mdfPwd: "no", mdfPwdType: "", mdfPwdPct: "",
   mdfFatherName: "", mdfKycDoc: "aadhaar",
-  mdfEntityNature: "na",
+  mdfEntityType: "auto",       // 'auto' or explicit PDF entity type key (incl. 'not_applicable')
+  mdfEntityNature: "na",       // legacy field kept for backward compatibility
   mdfTanStatus: "no_tan", mdfTanNum: "",
   mdfGstStatus: "no_gst", mdfGstNum: "",
-  mdfPepStatus: "no", mdfDateRaw: "", mdfPlace: "",
+  mdfBusinessPan: "",
+  mdfIndustry: "",
+  mdfCatGov: false, mdfCatNgo: false, mdfCatNa: true,
+  mdfPepStatus: "no",
+  mdfWebsiteUrl: "", mdfAndroidUrl: "", mdfIosUrl: "",
+  mdfTurnoverFY: "", mdfTurnoverSlab: "",
+  mdfDateRaw: "", mdfPlace: "",
 
   formValidated: false,
   inlineErrors: {},
   toastMessage: "",
 };
+
+const MDF_ENTITY_TYPES = [
+  { id: "sole_prop", label: "Individual / Sole Proprietorship" },
+  { id: "huf", label: "HUF" },
+  { id: "company", label: "Company" },
+  { id: "trust", label: "Trust" },
+  { id: "reg_partnership", label: "Registered Partnership Firm" },
+  { id: "society", label: "Society" },
+  { id: "unreg_partnership", label: "Unregistered Partnership Firm" },
+  { id: "others", label: "Others (Club, University, Institution, etc.)" },
+  { id: "boi", label: "Body of Individual" },
+  { id: "aop", label: "Association of Persons" },
+  { id: "govt_psu", label: "Government Department / PSU / Local Government Body" },
+  { id: "not_applicable", label: "Not Applicable" },
+];
+
+const MDF_TURNOVER_SLABS = [
+  { id: "upto_20l", label: "Up to \u20b920 Lakhs" },
+  { id: "20l_40l", label: "More than \u20b920 Lakhs up to \u20b940 Lakhs" },
+  { id: "40l_1cr", label: "More than \u20b940 Lakhs up to \u20b91 Crore" },
+  { id: "1cr_50cr", label: "More than \u20b91 Crore up to \u20b950 Crores" },
+  { id: "above_50cr", label: "More than \u20b950 Crores" },
+];
+
+const MDF_PEP_DEFINITION = "PEP means an individual who is or has been entrusted with prominent public functions by a foreign country, including heads of state or government, senior politicians, senior government, judicial or military officers, senior executives of state-owned corporations and important political party officials.";
 
 let formData = {};
 
@@ -153,6 +185,16 @@ function loadMerchant() {
     if (!state.pepStatusBO && typeof d.pepDeclarationBO === "boolean") state.pepStatusBO = d.pepDeclarationBO ? "no" : "yes";
     if (!state.mdfPepStatus && typeof d.mdfPepConfirm === "boolean") state.mdfPepStatus = d.mdfPepConfirm ? "no" : "yes";
     if (!state.mdfPepStatus) state.mdfPepStatus = "no";
+    if (d.mdfCatNa === undefined && d.mdfCatGov === undefined && d.mdfCatNgo === undefined) {
+      if (d.mdfEntityNature === "government") { state.mdfCatGov = true; state.mdfCatNgo = false; state.mdfCatNa = false; }
+      else if (d.mdfEntityNature === "ngo") { state.mdfCatGov = false; state.mdfCatNgo = true; state.mdfCatNa = false; }
+      else { state.mdfCatGov = false; state.mdfCatNgo = false; state.mdfCatNa = true; }
+    } else if (d.mdfCatNa === undefined && !d.mdfCatGov && !d.mdfCatNgo) {
+      state.mdfCatNa = true;
+    }
+    if (!state.mdfEntityType) state.mdfEntityType = "auto";
+    if (state.mdfKycDoc === "voter") state.mdfKycDoc = "voterid";
+    if (!state.mdfKycDoc) state.mdfKycDoc = "aadhaar";
     if (!state.resolutionVersion) state.resolutionVersion = "v5a";
     if (!state.pepStatusRes) state.pepStatusRes = "no";
     if (!state.pepStatusBO) state.pepStatusBO = "no";
@@ -198,7 +240,7 @@ function resetSection(section) {
   if (section === "members") Object.assign(state, { partners: [INITIAL_PARTNER(1, state.entityType === "company" ? "Director" : "Partner"), INITIAL_PARTNER(2, state.entityType === "company" ? "Director" : "Partner")], nextPartnerId: 3, presentPartnerIds: [] });
   if (section === "resolution") Object.assign(state, { resolutionDateRaw: "", resolutionTimeRaw: "", resolutionVersion: "v5a", pepStatusRes: "no", presentPartnerIds: [], isOPC: false, opcApprovalConfirmed: false });
   if (section === "bo") Object.assign(state, { boDate: "", boCategory: "cat1", pepStatusBO: "no", companyListingStatus: "not_listed", stockExchangeName: "", boExternalAS: false, boExternalASName: "", boExternalASDesignation: "" });
-  if (section === "mdf") Object.assign(state, { mdfAuthName: "", mdfAuthDesignation: state.entityType === "partnership" ? "Partner" : "Director", mdfAuthPan: "", mdfMobile: "", mdfEmail: "", mdfPwd: "no", mdfPwdType: "", mdfPwdPct: "", mdfFatherName: "", mdfKycDoc: "aadhaar", mdfEntityNature: "na", mdfTanStatus: "no_tan", mdfTanNum: "", mdfGstStatus: "no_gst", mdfGstNum: "", mdfPepStatus: "no", mdfDateRaw: "", mdfPlace: "" });
+  if (section === "mdf") Object.assign(state, { mdfAuthName: "", mdfAuthDesignation: state.entityType === "partnership" ? "Partner" : "Director", mdfAuthPan: "", mdfMobile: "", mdfEmail: "", mdfPwd: "no", mdfPwdType: "", mdfPwdPct: "", mdfFatherName: "", mdfKycDoc: "aadhaar", mdfEntityType: "auto", mdfEntityNature: "na", mdfTanStatus: "no_tan", mdfTanNum: "", mdfGstStatus: "no_gst", mdfGstNum: "", mdfBusinessPan: "", mdfIndustry: "", mdfCatGov: false, mdfCatNgo: false, mdfCatNa: true, mdfPepStatus: "no", mdfWebsiteUrl: "", mdfAndroidUrl: "", mdfIosUrl: "", mdfTurnoverFY: "", mdfTurnoverSlab: "", mdfDateRaw: "", mdfPlace: "" });
   state.inlineErrors = {};
   state.formValidated = false;
   saveMerchant();
@@ -212,7 +254,7 @@ function resetPage() {
   if (state.step === 1) Object.assign(state, { onboardingType: null, entityType: null, docRequirement: null });
   if (state.step === 2) state.docRequirement = null;
   if (state.step === 3) {
-    Object.assign(state, { firmName: "", regAddress: "", includeLetterhead: true, principalSame: "same", principalAddress: "", partnershipRegType: "", deedDate: "", partners: [INITIAL_PARTNER(1, state.entityType === "company" ? "Director" : "Partner"), INITIAL_PARTNER(2, state.entityType === "company" ? "Director" : "Partner")], nextPartnerId: 3, presentPartnerIds: [], resolutionDateRaw: "", resolutionTimeRaw: "", resolutionVersion: "v5a", pepStatusRes: "no", isOPC: false, opcApprovalConfirmed: false, boDate: "", boCategory: "cat1", pepStatusBO: "no", companyListingStatus: "not_listed", stockExchangeName: "", boExternalAS: false, boExternalASName: "", boExternalASDesignation: "", mdfAuthName: "", mdfAuthDesignation: state.entityType === "partnership" ? "Partner" : "Director", mdfAuthPan: "", mdfMobile: "", mdfEmail: "", mdfPwd: "no", mdfPwdType: "", mdfPwdPct: "", mdfFatherName: "", mdfKycDoc: "aadhaar", mdfEntityNature: "na", mdfTanStatus: "no_tan", mdfTanNum: "", mdfGstStatus: "no_gst", mdfGstNum: "", mdfPepStatus: "no", mdfDateRaw: "", mdfPlace: "" });
+    Object.assign(state, { firmName: "", regAddress: "", includeLetterhead: true, principalSame: "same", principalAddress: "", partnershipRegType: "", deedDate: "", partners: [INITIAL_PARTNER(1, state.entityType === "company" ? "Director" : "Partner"), INITIAL_PARTNER(2, state.entityType === "company" ? "Director" : "Partner")], nextPartnerId: 3, presentPartnerIds: [], resolutionDateRaw: "", resolutionTimeRaw: "", resolutionVersion: "v5a", pepStatusRes: "no", isOPC: false, opcApprovalConfirmed: false, boDate: "", boCategory: "cat1", pepStatusBO: "no", companyListingStatus: "not_listed", stockExchangeName: "", boExternalAS: false, boExternalASName: "", boExternalASDesignation: "", mdfAuthName: "", mdfAuthDesignation: state.entityType === "partnership" ? "Partner" : "Director", mdfAuthPan: "", mdfMobile: "", mdfEmail: "", mdfPwd: "no", mdfPwdType: "", mdfPwdPct: "", mdfFatherName: "", mdfKycDoc: "aadhaar", mdfEntityType: "auto", mdfEntityNature: "na", mdfTanStatus: "no_tan", mdfTanNum: "", mdfGstStatus: "no_gst", mdfGstNum: "", mdfBusinessPan: "", mdfIndustry: "", mdfCatGov: false, mdfCatNgo: false, mdfCatNa: true, mdfPepStatus: "no", mdfWebsiteUrl: "", mdfAndroidUrl: "", mdfIosUrl: "", mdfTurnoverFY: "", mdfTurnoverSlab: "", mdfDateRaw: "", mdfPlace: "" });
   }
   state.inlineErrors = {};
   state.formValidated = false;
@@ -378,8 +420,17 @@ function computeDerived() {
   });
   const presentPartners = normalizedPartners.filter((p) => state.presentPartnerIds.includes(p.id));
   const authSignatory = normalizedPartners.find((p) => p.isAS);
+  const defaultMdfEntityType = state.entityType === "company"
+    ? "company"
+    : (state.partnershipRegType === "registered" ? "reg_partnership" : "unreg_partnership");
+  const mdfEffectiveEntityType = (state.mdfEntityType && state.mdfEntityType !== "auto")
+    ? state.mdfEntityType
+    : defaultMdfEntityType;
   formData = {
     ...state,
+    mdfAuthPan: (state.mdfAuthPan || "").toUpperCase(),
+    mdfBusinessPan: (state.mdfBusinessPan || "").toUpperCase(),
+    mdfEffectiveEntityType,
     resolutionDate: formatDate(state.resolutionDateRaw),
     resolutionTime: formatTime(state.resolutionTimeRaw),
     boDateFmt: formatDate(state.boDate),
@@ -540,8 +591,15 @@ function validateDataEntry() {
       addError("Enter disability type and a valid percentage.", "mdfPwdPct");
     }
     if (state.mdfTanStatus === "has_tan" && !TAN_REGEX.test(state.mdfTanNum.toUpperCase())) addError("Enter a valid TAN.", "mdfTanNum");
-    if (state.onboardingType === "salesforce" && !state.mdfFatherName.trim()) addError("Father's name is required for Salesforce MDF.", "mdfFatherName");
-    if (state.onboardingType === "salesforce" && state.mdfGstStatus === "has_gst" && !GSTIN_REGEX.test(state.mdfGstNum.toUpperCase())) addError("Enter a valid GSTIN.", "mdfGstNum");
+    if (state.onboardingType === "salesforce") {
+      if (!state.mdfFatherName.trim()) addError("Father's name is required for Salesforce MDF.", "mdfFatherName");
+      if (state.mdfGstStatus === "has_gst" && !GSTIN_REGEX.test(state.mdfGstNum.toUpperCase())) addError("Enter a valid GSTIN.", "mdfGstNum");
+      if (!state.mdfBusinessPan || !PAN_REGEX.test(state.mdfBusinessPan.toUpperCase())) addError("Valid Business PAN is required.", "mdfBusinessPan");
+      if (!state.mdfIndustry.trim()) addError("Industry / Business Profession is required.", "mdfIndustry");
+      if (!state.mdfCatGov && !state.mdfCatNgo && !state.mdfCatNa) addError("Select at least one entity category (or NA).", "mdfEntityCat");
+      if (!state.mdfTurnoverFY.trim()) addError("Financial Year for annual turnover is required.", "mdfTurnoverFY");
+      if (!state.mdfTurnoverSlab) addError("Select a Merchant Annual Turnover slab.", "mdfTurnoverSlab");
+    }
     if (!state.mdfPepStatus) addError("Select Yes or No for the MDF PEP declaration.", "mdfPepStatus");
     if (!state.mdfDateRaw) addError("MDF date is required.", "mdfDateRaw");
     if (!state.mdfPlace.trim()) addError("MDF place is required.", "mdfPlace");
@@ -563,7 +621,7 @@ function validateDataEntry() {
 // ============================================================
 const {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
-  AlignmentType, WidthType, BorderStyle, ShadingType, UnderlineType, PageBreak, Header, TableLayoutType,
+  AlignmentType, WidthType, BorderStyle, ShadingType, UnderlineType, PageBreak, Header, Footer, PageNumber, TableLayoutType,
 } = docxLib;
 
 const bdr = { style: BorderStyle.SINGLE, size: 1, color: "000000" };
@@ -927,88 +985,498 @@ async function buildCompanyBO(d) {
 // ---- MDF (Merchant Declaration Form) ----
 async function buildMDF(d) {
   const isACE = d.onboardingType === "ace";
-  const hasLH = d.includeLetterhead && d.firmName;
-  const principalText = d.principalSame === "same" ? "same (\u2611)" : d.principalAddress;
-  const isCompany = d.entityType === "company";
-  const isRegPartnership = d.entityType === "partnership" && d.isRegistered;
-  const isUnregPartnership = d.entityType === "partnership" && !d.isRegistered;
-  const doc = new Document({ sections: [{
-    properties: { page: pageSetup(hasLH) },
-    headers: hasLH ? { default: buildLetterheadHeader(d) } : undefined,
-    children: [
-      p([t("Merchant Declaration", { bold: true })], { alignment: AlignmentType.CENTER }),
-      p([t("To,")]),
-      p([t("PhonePe Limited (Formerly known as 'PhonePe Private Limited') (hereinafter referred as \u201cPhonePe\u201d)")]),
-      p([t("Office-2, Floor 5, Wing A, Block A, Salarpuria Softzone, Bellandur Village, Varthur Hobli, Outer Ring Road, Bangalore South, Bangalore, Karnataka, India, 560103")]),
-      p([]),
-      p([t("Subject: PhonePe Merchant Declaration", { bold: true })]),
-      p([]),
-      new Paragraph({ children: [
-        t("I, "), u(d.mdfAuthName), t(", hereinafter referred to as \u201cMerchant\u201d being the "), u(d.mdfAuthDesignation),
-        t(" of "), u(d.firmName), t(" having its registered office address at "), u(d.regAddress),
-        t(" (\u201cEntity\u201d) and having its principal place of operation/office at "), u(principalText),
-        t(", do hereby declare that I have been authorised to act as a designated authorised signatory for the Entity (including, but not limited to, registration/execution/renewal/amendment of the business related association(s)/partnership(s)/contract(s)/terms and conditions with PhonePe) and that the below mentioned details provided by me (including my specimen signature) are true, accurate, valid, legally binding and authenticated for the Entity, and can be used for the purposes of obtaining payment facilitation services, business related associations/partnership(s) with PhonePe."),
-      ], spacing: { after: 200 } }),
-      p([t("I hereby allow PhonePe to collect, store and use my KYC and/or other details as required by PhonePe, for the purposes of verifying my identity as the authorised signatory of the entity thereby enabling the entity to be onboarded as Merchant with PhonePe for availing PhonePe services, in accordance with PhonePe\u2019s Terms and Conditions and Privacy Policy.")]),
-      p([t("Details provided under this declaration:", { bold: true })]),
-      p([t("1. Mobile No. (registered with PhonePe for Onboarding): "), u(d.mdfMobile)]),
-      p([t("2. Email ID (registered with PhonePe for Onboarding): "), u(d.mdfEmail)]),
-      ...( !isACE ? [p([t("3. Individual KYC Documents:")])] : []),
-      p([t((isACE ? "3" : "4") + ". In case of Person with Disability (PwD), please specify")]),
-      p([t("   Type of Disability: "), u(d.mdfPwd === "yes" ? d.mdfPwdType : "N/A")]),
-      p([t("   Percentage of Disability: "), u(d.mdfPwd === "yes" ? d.mdfPwdPct + "%" : "N/A")]),
-      ...( !isACE ? [
-        p([t("5. Father\u2019s Name (of the Authorized Signatory): "), u(d.mdfFatherName)]),
-        new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
-        p([t("PAN CARD (Mandatory)                                                     \u2611")]),
-        p([t("Any one of the following is mandatory (Please tick whichever submitted):")]),
-        p([t((d.mdfKycDoc === "aadhaar" ? "\u2611" : "\u2610") + " Aadhaar (masked except the last 4 digits)")]),
-        p([t((d.mdfKycDoc === "dl" ? "\u2611" : "\u2610") + " Driving License")]),
-        p([t((d.mdfKycDoc === "voterid" ? "\u2611" : "\u2610") + " Voter ID")]),
-        p([t("I hereby declare that the above information/details provided herein are true, valid and accurate as on date of submission and further that I would be liable for any incorrect/false information or for any untrue statement of details/information provided.")]),
-        p([t("Signature with seal: ____________________      Name: "), u(d.mdfAuthName)]),
-      ] : []),
-      p([]),
-      ...(isACE ? [new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } })] : []),
-      p([t("I, on behalf of the Merchant, further declare that:", { bold: true })]),
-      ...( !isACE ? [
-        p([t((isCompany ? "\u2611" : "\u2610") + " Company    " + (isRegPartnership ? "\u2611" : "\u2610") + " Registered Partnership Firm    " + (isUnregPartnership ? "\u2611" : "\u2610") + " Un-Registered Partnership Firm")]),
-      ] : []),
-      new Paragraph({ children: [
-        t((d.mdfTanStatus === "has_tan" ? "\u2611" : "\u2610") + " 1. The Merchant is registered under the Income Tax Act, 1961 and has obtained TAN Number "),
-        ...(d.mdfTanStatus === "has_tan" ? [u(d.mdfTanNum)] : [t("_________________________")]),
-        t(" against the registration. OR\n" + (d.mdfTanStatus === "no_tan" ? "\u2611" : "\u2610") + " The Merchant does not hold TAN as it is not liable to deduct tax at source or collect tax at source as per the provisions of Income Tax Act, 1961."),
-      ], spacing: { after: 120 } }),
-      ...( !isACE ? [ new Paragraph({ children: [
-        t("2. The Merchant is registered and a GSTIN certificate/acknowledgement having provisional number "), u(d.mdfGstStatus === "has_gst" ? d.mdfGstNum : "N/A"),
-        t(" is issued by GST authorities. OR The Merchant does not have any registration with GST authorities (" + (d.mdfGstStatus === "no_gst" ? "\u2611" : "\u2610") + ")."),
-      ], spacing: { after: 120 } }) ] : []),
-      ...( !isACE ? [
-        new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
-        p([t("The entity is working in the nature of:")]),
-        p([t((d.mdfEntityNature === "government" ? "\u2611" : "\u2610") + " Government organization")]),
-        p([t((d.mdfEntityNature === "ngo" ? "\u2611" : "\u2610") + " NGO/Charitable institution")]),
-        p([t((d.mdfEntityNature === "na" ? "\u2611" : "\u2610") + " NA")]),
-      ] : []),
-      new Paragraph({ children: [
-        t((isACE ? "Personnel" : "No personnel") + ", director, officer, any family member or close associate of the Merchant and its beneficial owners, is a Politically Exposed Person (PEP): "),
-        t((d.mdfPepStatus === "yes" ? "YES \u2611" : "YES \u2610") + "     " + (d.mdfPepStatus === "no" ? "NO \u2611" : "NO \u2610")),
-      ], spacing: { after: 160 } }),
-      new Paragraph({ children: [t("I, having PAN number "), u(d.mdfAuthPan), t(", hereby declare that the above facts and information are true, complete and correct to the best of my knowledge. I understand and agree that in case it is found that the above-mentioned facts and information are incorrect, I will be personally held liable for the same.")], spacing: { after: 300 } }),
-      p([t("Yours faithfully, For and behalf of the Merchant")]),
-      p([]), p([]),
-      p([t("___________________ (Signature with Seal)")]),
-      p([t("Designation: "), u(d.mdfAuthDesignation)]),
-      p([t("Date: "), u(d.mdfDate), t("   Place: "), u(d.mdfPlace)]),
-      ...( !isACE ? [
+  if (isACE) {
+    const hasLH = d.includeLetterhead && d.firmName;
+    const principalText = d.principalSame === "same" ? "same (\u2611)" : d.principalAddress;
+    return new Document({ sections: [{
+      properties: { page: pageSetup(hasLH) },
+      headers: hasLH ? { default: buildLetterheadHeader(d) } : undefined,
+      children: [
+        p([t("Merchant Declaration", { bold: true })], { alignment: AlignmentType.CENTER }),
+        p([t("To,")]),
+        p([t("PhonePe Limited (Formerly known as 'PhonePe Private Limited') (hereinafter referred as \u201cPhonePe\u201d)")]),
+        p([t("Office-2, Floor 5, Wing A, Block A, Salarpuria Softzone, Bellandur Village, Varthur Hobli, Outer Ring Road, Bangalore South, Bangalore, Karnataka, India, 560103")]),
         p([]),
-        p([t("Picture of the Authorised Signatory (Countersign with face visible)", { italics: true })], { alignment: AlignmentType.RIGHT }),
-        p([t("Note:", { bold: true })]),
-        p([t("1. \u2018Government company\u2019 means any company in which not less than fifty-one per cent of the paid-up share capital is held by the Central Government, or by any State Government or Governments, or partly by the Central Government and partly by one or more State Governments, and includes a company which is a subsidiary company of such a Government company.")]),
-        p([t("2. NGO (For Darpan applicability): For Company, a Section 8 company can be identified from its COI. For Societies and Trusts, non-government societies and trusts incorporated under applicable legislation or non-profit academic institutions may be classified as NPO.")]),
-      ] : []),
+        p([t("Subject: PhonePe Merchant Declaration", { bold: true })]),
+        p([]),
+        new Paragraph({ children: [
+          t("I, "), u(d.mdfAuthName), t(", hereinafter referred to as \u201cMerchant\u201d being the "), u(d.mdfAuthDesignation),
+          t(" of "), u(d.firmName), t(" having its registered office address at "), u(d.regAddress),
+          t(" (\u201cEntity\u201d) and having its principal place of operation/office at "), u(principalText),
+          t(", do hereby declare that I have been authorised to act as a designated authorised signatory for the Entity (including, but not limited to, registration/execution/renewal/amendment of the business related association(s)/partnership(s)/contract(s)/terms and conditions with PhonePe) and that the below mentioned details provided by me (including my specimen signature) are true, accurate, valid, legally binding and authenticated for the Entity, and can be used for the purposes of obtaining payment facilitation services, business related associations/partnership(s) with PhonePe."),
+        ], spacing: { after: 200 } }),
+        p([t("I hereby allow PhonePe to collect, store and use my KYC and/or other details as required by PhonePe, for the purposes of verifying my identity as the authorised signatory of the entity thereby enabling the entity to be onboarded as Merchant with PhonePe for availing PhonePe services, in accordance with PhonePe\u2019s Terms and Conditions and Privacy Policy.")]),
+        p([t("Details provided under this declaration:", { bold: true })]),
+        p([t("1. Mobile No. (registered with PhonePe for Onboarding): "), u(d.mdfMobile)]),
+        p([t("2. Email ID (registered with PhonePe for Onboarding): "), u(d.mdfEmail)]),
+        p([t("3. In case of Person with Disability (PwD), please specify")]),
+        p([t("   Type of Disability: "), u(d.mdfPwd === "yes" ? d.mdfPwdType : "N/A")]),
+        p([t("   Percentage of Disability: "), u(d.mdfPwd === "yes" ? d.mdfPwdPct + "%" : "N/A")]),
+        p([]),
+        new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
+        p([t("I, on behalf of the Merchant, further declare that:", { bold: true })]),
+        new Paragraph({ children: [
+          t((d.mdfTanStatus === "has_tan" ? "\u2611" : "\u2610") + " 1. The Merchant is registered under the Income Tax Act, 1961 and has obtained TAN Number "),
+          ...(d.mdfTanStatus === "has_tan" ? [u(d.mdfTanNum)] : [t("_________________________")]),
+          t(" against the registration. OR\n" + (d.mdfTanStatus === "no_tan" ? "\u2611" : "\u2610") + " The Merchant does not hold TAN as it is not liable to deduct tax at source or collect tax at source as per the provisions of Income Tax Act, 1961."),
+        ], spacing: { after: 120 } }),
+        new Paragraph({ children: [
+          t("Personnel, director, officer, any family member or close associate of the Merchant and its beneficial owners, is a Politically Exposed Person (PEP): "),
+          t((d.mdfPepStatus === "yes" ? "YES \u2611" : "YES \u2610") + "     " + (d.mdfPepStatus === "no" ? "NO \u2611" : "NO \u2610")),
+        ], spacing: { after: 160 } }),
+        new Paragraph({ children: [t("I, having PAN number "), u(d.mdfAuthPan), t(", hereby declare that the above facts and information are true, complete and correct to the best of my knowledge. I understand and agree that in case it is found that the above-mentioned facts and information are incorrect, I will be personally held liable for the same.")], spacing: { after: 300 } }),
+        p([t("Yours faithfully, For and behalf of the Merchant")]),
+        p([]), p([]),
+        p([t("___________________ (Signature with Seal)")]),
+        p([t("Designation: "), u(d.mdfAuthDesignation)]),
+        p([t("Date: "), u(d.mdfDate), t("   Place: "), u(d.mdfPlace)]),
+      ],
+    }] });
+  }
+
+  // Salesforce MDF — PhonePe PA Services format (A4 aligned for Word & PDF export)
+  const PURPLE = "5F259F";
+  const TINT = "F1EBF8";
+  const ROW_ALT = "F7F5FB";
+  const MUTED = "4A4A4A";
+  const mBdr = { style: BorderStyle.SINGLE, size: 4, color: "D8D0E5" };
+  const mBdrs = { top: mBdr, bottom: mBdr, left: mBdr, right: mBdr };
+
+  const mt = (text, opts = {}) => new TextRun({ text: text || "", font: "Calibri", size: 20, ...opts });
+  const mu = (text, blankLen = 24, opts = {}) => {
+    const val = (text || "").trim();
+    return new TextRun({
+      text: val || "_".repeat(blankLen),
+      font: "Calibri",
+      size: 20,
+      bold: Boolean(val),
+      underline: val ? { type: UnderlineType.SINGLE } : undefined,
+      ...opts,
+    });
+  };
+  const mp = (children, opts = {}) => new Paragraph({ children, spacing: { after: 90 }, ...opts });
+  const box = (checked) => (checked ? "\u2611" : "\u2610");
+
+  const mCell = (content, w, opts = {}) => {
+    const children = Array.isArray(content)
+      ? content
+      : [new Paragraph({ children: [typeof content === "string" ? mt(content) : content], spacing: { after: 0 } })];
+    return new TableCell({
+      borders: mBdrs,
+      margins: { top: 65, bottom: 65, left: 110, right: 110 },
+      width: { size: w, type: WidthType.DXA },
+      ...opts,
+      children,
+    });
+  };
+  const mSubHeader = (childrenOrText) => {
+    const children = Array.isArray(childrenOrText)
+      ? [new Paragraph({ children: childrenOrText, spacing: { after: 0 } })]
+      : [new Paragraph({ children: [mt(childrenOrText, { bold: true, color: PURPLE })], spacing: { after: 0 } })];
+    return new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          columnSpan: 2,
+          borders: mBdrs,
+          shading: { fill: TINT, type: ShadingType.CLEAR },
+          margins: { top: 70, bottom: 70, left: 110, right: 110 },
+          width: { size: 10080, type: WidthType.DXA },
+          children,
+        }),
+      ],
+    });
+  };
+
+  const mdfHeader = new Header({
+    children: [
+      new Table({
+        width: { size: 10080, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        columnWidths: [4000, 6080],
+        borders: noBdrs,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                borders: noBdrs,
+                width: { size: 4000, type: WidthType.DXA },
+                children: [new Paragraph({ children: [mt("PhonePe", { bold: true, size: 24, color: PURPLE })], spacing: { after: 0 } })],
+              }),
+              new TableCell({
+                borders: noBdrs,
+                width: { size: 6080, type: WidthType.DXA },
+                children: [new Paragraph({ children: [mt("PHONEPE | MERCHANT DECLARATION", { bold: true, size: 18, color: PURPLE })], alignment: AlignmentType.RIGHT, spacing: { after: 0 } })],
+              }),
+            ],
+          }),
+        ],
+      }),
     ],
-  }] });
+  });
+
+  const mdfFooter = new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          mt("Confidential Merchant Declaration \u2022 ", { size: 17, color: MUTED }),
+          new TextRun({ children: [PageNumber.CURRENT], font: "Calibri", size: 17, bold: true, color: MUTED }),
+        ],
+      }),
+    ],
+  });
+
+  const entityPairs = [];
+  for (let i = 0; i < MDF_ENTITY_TYPES.length; i += 2) {
+    entityPairs.push([MDF_ENTITY_TYPES[i], MDF_ENTITY_TYPES[i + 1]]);
+  }
+
+  const noteRow = (text, shaded) => new TableRow({
+    cantSplit: true,
+    children: [
+      new TableCell({
+        borders: noBdrs,
+        shading: shaded ? { fill: ROW_ALT, type: ShadingType.CLEAR } : undefined,
+        margins: { top: 65, bottom: 65, left: 110, right: 110 },
+        width: { size: 10080, type: WidthType.DXA },
+        children: [new Paragraph({ children: [mt(text, { size: 18 })], spacing: { after: 0 } })],
+      }),
+    ],
+  });
+
+  const pwdPctDisplay = d.mdfPwd === "yes"
+    ? (String(d.mdfPwdPct || "").includes("%") ? String(d.mdfPwdPct) : String(d.mdfPwdPct) + "%")
+    : "N/A";
+
+  const doc = new Document({
+    sections: [{
+      properties: {
+        page: {
+          size: { width: 11906, height: 16838 },
+          margin: { top: 1000, right: 900, bottom: 900, left: 900 },
+        },
+      },
+      headers: { default: mdfHeader },
+      footers: { default: mdfFooter },
+      children: [
+        // ---- PAGE 1 ----
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [mt("MERCHANT DECLARATION", { bold: true, size: 34, color: PURPLE })],
+          border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: PURPLE, space: 6 } },
+          spacing: { after: 100 },
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [mt("[For due diligence under RBI\u2019s Master Direction on Regulation of Payment Aggregators (RBI/DPSS/2025-26/141) dated September 15, 2026, and subsequent amendments thereto. Please ensure that all provided information is updated and accurate.]", { italics: true, size: 18, color: MUTED })],
+          spacing: { after: 140 },
+        }),
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [10080],
+          borders: noBdrs,
+          rows: [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  borders: noBdrs,
+                  shading: { fill: TINT, type: ShadingType.CLEAR },
+                  margins: { top: 100, bottom: 100, left: 140, right: 140 },
+                  width: { size: 10080, type: WidthType.DXA },
+                  children: [
+                    new Paragraph({ children: [mt("To", { bold: true, color: PURPLE })], spacing: { after: 40 } }),
+                    new Paragraph({ children: [mt("PhonePe Limited (formerly known as \u201cPhonePe Private Limited\u201d) (\"PhonePe\")", { bold: true })], spacing: { after: 20 } }),
+                    new Paragraph({ children: [mt("Office-2, Floor 5, Wing A, Block A, Salarpuria Softzone,")], spacing: { after: 20 } }),
+                    new Paragraph({ children: [mt("Bellandur Village, Varthur Hobli, Outer Ring Road, Bangalore South,")], spacing: { after: 20 } }),
+                    new Paragraph({ children: [mt("Bangalore, Karnataka, India \u2013 560103")], spacing: { after: 0 } }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+        new Paragraph({
+          children: [mt("Subject: PhonePe Merchant Declaration", { bold: true, size: 22, color: PURPLE })],
+          spacing: { before: 140, after: 100 },
+        }),
+        mp([
+          mt("I, "), mu(d.mdfAuthName, 36), mt(" [NAME], hereinafter referred to as \u201cMerchant\u201d, being the "),
+          mu(d.mdfAuthDesignation, 34), mt(" [AUTHORISED DESIGNATION] of "),
+          mu(d.firmName, 40), mt(" [BUSINESS NAME] (\"Firm name / Company name\"), having its registered office at "),
+          mu(d.regAddress, 38), mt(" [ADDRESS] (the \"Entity\") and having its principal place of operation/office at"),
+        ], { spacing: { after: 60 } }),
+        mp([mt(box(d.principalSame === "same") + " the same address", { bold: true })], { spacing: { after: 60 } }),
+        mp([
+          mt("OR ", { bold: true }), mu(d.principalSame === "diff" ? d.principalAddress : "", 36),
+          mt(" [ADDRESS], do hereby declare that I have been authorised to act as the designated authorised signatory for the Entity. The details below, including my specimen signature, are true, accurate, valid, legally binding and authenticated for the Entity and may be used for the purpose of obtaining payment facilitation services and for business associations or partnerships with PhonePe."),
+        ], { spacing: { after: 120 } }),
+        mp([
+          mt("Consent and KYC Authorization. ", { bold: true }),
+          mt("I hereby allow PhonePe to collect, store and use my KYC, including CKYC, and/or other details as required by PhonePe, for verifying my identity as the authorised signatory of the Entity, thereby enabling the Entity to be onboarded as a Merchant with PhonePe and to avail PhonePe services, in accordance with PhonePe\u2019s Terms and Conditions and Privacy Policy."),
+        ], { spacing: { after: 140 } }),
+
+        new Paragraph({
+          children: [mt("A. Authorised Signatory Details", { bold: true, size: 22, color: PURPLE })],
+          spacing: { before: 60, after: 80 },
+        }),
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [5040, 5040],
+          rows: [
+            new TableRow({ cantSplit: true, children: [mCell("1. Mobile number (registered with PhonePe for onboarding)", 5040), mCell([new Paragraph({ children: [mu(d.mdfMobile, 30)], spacing: { after: 0 } })], 5040)] }),
+            new TableRow({ cantSplit: true, children: [mCell("2. Email ID (registered with PhonePe for onboarding)", 5040), mCell([new Paragraph({ children: [mu(d.mdfEmail, 30)], spacing: { after: 0 } })], 5040)] }),
+            mSubHeader("3. Individual KYC documents"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([new Paragraph({ children: [mt("\u2611 PAN Card (Mandatory)")], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([
+                  new Paragraph({ children: [mt("Any one of the following is mandatory (please tick whichever submitted):")], spacing: { after: 40 } }),
+                  new Paragraph({ children: [mt(box(d.mdfKycDoc === "aadhaar") + " Aadhaar (masked except the last 4 digits)")], spacing: { after: 30 } }),
+                  new Paragraph({ children: [mt(box(d.mdfKycDoc === "dl") + " Driving License")], spacing: { after: 30 } }),
+                  new Paragraph({ children: [mt(box(d.mdfKycDoc === "voterid" || d.mdfKycDoc === "voter") + " Voter ID")], spacing: { after: 0 } }),
+                ], 10080, { columnSpan: 2 }),
+              ],
+            }),
+            new TableRow({ cantSplit: true, children: [mCell("4. Person with Disability (PwD) \u2014 Type of Disability", 5040), mCell([new Paragraph({ children: [mu(d.mdfPwd === "yes" ? d.mdfPwdType : "N/A", 30)], spacing: { after: 0 } })], 5040)] }),
+            new TableRow({ cantSplit: true, children: [mCell("Percentage of Disability", 5040), mCell([new Paragraph({ children: [mu(pwdPctDisplay, 30)], spacing: { after: 0 } })], 5040)] }),
+            new TableRow({ cantSplit: true, children: [mCell("5. Father's Name (of the Authorised Signatory)", 5040), mCell([new Paragraph({ children: [mu(d.mdfFatherName, 30)], spacing: { after: 0 } })], 5040)] }),
+          ],
+        }),
+
+        // ---- PAGE 2 ----
+        new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
+        new Paragraph({
+          children: [mt("B. Merchant and Business Details", { bold: true, size: 22, color: PURPLE })],
+          spacing: { after: 80 },
+        }),
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [5040, 5040],
+          rows: [
+            mSubHeader("Entity type"),
+            ...entityPairs.map(([left, right]) => new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfEffectiveEntityType === left.id) + " " + left.label, 5040),
+                mCell(box(d.mdfEffectiveEntityType === right.id) + " " + right.label, 5040),
+              ],
+            })),
+            mSubHeader("1. TAN registration status / TAN number"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([
+                  new Paragraph({ children: [mt(box(d.mdfTanStatus === "has_tan") + " Merchant holds a TAN.")], spacing: { after: 30 } }),
+                  new Paragraph({ children: [mt("TAN: "), mu(d.mdfTanStatus === "has_tan" ? d.mdfTanNum : "", 18)], spacing: { after: 0 } }),
+                ], 5040),
+                mCell(box(d.mdfTanStatus === "no_tan") + " Merchant does not hold TAN because it is not liable to deduct or collect tax at source.", 5040),
+              ],
+            }),
+            mSubHeader("2. GST registration status / GSTIN"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([
+                  new Paragraph({ children: [mt(box(d.mdfGstStatus === "has_gst") + " Registered")], spacing: { after: 30 } }),
+                  new Paragraph({ children: [mt("GSTIN: "), mu(d.mdfGstStatus === "has_gst" ? d.mdfGstNum : "", 18)], spacing: { after: 0 } }),
+                ], 5040),
+                mCell(box(d.mdfGstStatus === "no_gst") + " Merchant does not have GST registration.", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell("3. Business PAN number", 5040),
+                mCell([new Paragraph({ children: [mu(d.mdfBusinessPan, 22)], spacing: { after: 0 } })], 5040),
+              ],
+            }),
+            mSubHeader("4. Entity category and nature of business"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([new Paragraph({ children: [mt("Industry / Business Profession: "), mu(d.mdfIndustry, 44)], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfCatGov) + " Government organization", 5040),
+                mCell(box(d.mdfCatNgo) + " NGO / Charitable institution", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfCatNa) + " NA", 5040),
+                mCell("", 5040),
+              ],
+            }),
+            mSubHeader("5. Politically Exposed Person (PEP) Declaration"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([new Paragraph({ children: [mt("Is any personnel, director, officer, family member or close associate of the Merchant or its beneficial owners a PEP?", { bold: true })], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfPepStatus === "yes") + " Yes", 5040),
+                mCell(box(d.mdfPepStatus === "no") + " No", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([new Paragraph({
+                  children: [
+                    mt("PEP", { bold: true, size: 17, color: MUTED }),
+                    mt(" means an ", { size: 17, color: MUTED }),
+                    mt("individual who is or has been entrusted with prominent public functions by a foreign country", { bold: true, size: 17, color: MUTED }),
+                    mt(", including heads of state or government, senior politicians, senior government, judicial or military officers, senior executives of state-owned corporations and important political party officials.", { size: 17, color: MUTED }),
+                  ],
+                  spacing: { after: 0 },
+                })], 10080, { columnSpan: 2 }),
+              ],
+            }),
+            mSubHeader("6. Business URL details (where applicable, primarily for online services)"),
+            new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("Website URL: "), mu(d.mdfWebsiteUrl, 52)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
+            new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("Android app URL: "), mu(d.mdfAndroidUrl, 48)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
+            new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("iOS app URL: "), mu(d.mdfIosUrl, 52)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
+            mSubHeader([mt("7. Merchant annual turnover (Financial Year): ", { bold: true, color: PURPLE }), mu(d.mdfTurnoverFY, 18, { color: PURPLE })]),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfTurnoverSlab === "upto_20l") + " Up to \u20b920 Lakhs", 5040),
+                mCell("", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfTurnoverSlab === "20l_40l") + " More than \u20b920 Lakhs up to \u20b940 Lakhs", 5040),
+                mCell(box(d.mdfTurnoverSlab === "40l_1cr") + " More than \u20b940 Lakhs up to \u20b91 Crore", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell(box(d.mdfTurnoverSlab === "1cr_50cr") + " More than \u20b91 Crore up to \u20b950 Crores", 5040),
+                mCell(box(d.mdfTurnoverSlab === "above_50cr") + " More than \u20b950 Crores", 5040),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                mCell([new Paragraph({ children: [mt("The declared turnover may be supplemented by the business profile, category and transaction history for business segmentation, categorization and risk assessment.", { size: 17, color: MUTED })], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+              ],
+            }),
+          ],
+        }),
+
+        // ---- PAGE 3 ----
+        new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [10080],
+          borders: noBdrs,
+          rows: [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  borders: noBdrs,
+                  shading: { fill: TINT, type: ShadingType.CLEAR },
+                  margins: { top: 80, bottom: 80, left: 120, right: 120 },
+                  width: { size: 10080, type: WidthType.DXA },
+                  children: [new Paragraph({ children: [mt("C. Declaration and Authorization", { bold: true, size: 22, color: PURPLE })], spacing: { after: 0 } })],
+                }),
+              ],
+            }),
+          ],
+        }),
+        mp([
+          mt("I, having PAN number "), mu(d.mdfAuthPan, 20),
+          mt(", hereby declare that the above facts and information are true, complete and correct to the best of my knowledge. I understand and agree that if any of the above-mentioned facts or information is found to be incorrect, I shall be personally liable."),
+        ], { spacing: { before: 140, after: 120 } }),
+        mp([
+          mt("I, in the capacity of Authorised Signatory, shall provide all necessary documentation required for onboarding the Entity in accordance with applicable regulatory requirements. I also authorize PhonePe to fetch, retrieve, obtain, utilise and verify any information or records relating to the Entity from any source that PhonePe deems appropriate, including information or records available on government portals and/or the Central KYC Records Registry (CKYCR), for customer due diligence in accordance with applicable laws. As applicable, I also consent to and authorize PhonePe to upload or update the Entity\u2019s information or records with CKYCR in accordance with applicable laws."),
+        ], { spacing: { after: 120 } }),
+        mp([
+          mt("The Merchant shall promptly inform PhonePe in writing if the PEP representation becomes untrue during the term.", { italics: true }),
+        ], { spacing: { after: 180 } }),
+
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [5280, 4800],
+          borders: noBdrs,
+          rows: [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  borders: noBdrs,
+                  width: { size: 5280, type: WidthType.DXA },
+                  margins: { top: 40, bottom: 40, left: 0, right: 200 },
+                  children: [
+                    mp([mt("Yours faithfully,", { bold: true })], { spacing: { after: 120 } }),
+                    mp([mt("For and on behalf of the Merchant", { bold: true })], { spacing: { after: 480 } }),
+                    mp([mt("___________________________________")], { spacing: { after: 30 } }),
+                    mp([mt("(Signature with seal)")], { spacing: { after: 200 } }),
+                    mp([mt("Designation: "), mu(d.mdfAuthDesignation, 24)], { spacing: { after: 60 } }),
+                    mp([mt("Date: "), mu(d.mdfDate, 24)], { spacing: { after: 60 } }),
+                    mp([mt("Place: "), mu(d.mdfPlace, 24)], { spacing: { after: 0 } }),
+                  ],
+                }),
+                new TableCell({
+                  borders: noBdrs,
+                  shading: { fill: TINT, type: ShadingType.CLEAR },
+                  width: { size: 4800, type: WidthType.DXA },
+                  margins: { top: 120, bottom: 120, left: 160, right: 160 },
+                  children: [
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [mt("PICTURE OF AUTHORISED SIGNATORY", { bold: true, size: 18, color: PURPLE })], spacing: { after: 1100 } }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [mt("[Attach photograph]")], spacing: { after: 40 } }),
+                    new Paragraph({ alignment: AlignmentType.CENTER, children: [mt("(Countersign with face visible)")], spacing: { after: 0 } }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+
+        new Paragraph({
+          children: [mt("Important Notes", { bold: true, size: 22, color: PURPLE })],
+          spacing: { before: 280, after: 100 },
+        }),
+        new Table({
+          width: { size: 10080, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: [10080],
+          borders: noBdrs,
+          rows: [
+            noteRow("1. \u201cGovernment company\u201d means a company in which not less than 51% of the paid-up share capital is held by the Central Government, by a State Government or Governments, or partly by the Central Government and partly by one or more State Governments; this includes a subsidiary of such a Government company.", true),
+            noteRow("2. NGO / Darpan applicability: Section 8 companies may be identified from the Certificate of Incorporation. Societies and trusts registered under applicable registration or public trust legislation, and non-profit academic institutions (government or non-government), may be eligible for classification as NPO.", false),
+            noteRow("3. If the authorised signatory is not recorded as such in CKYCRR records and signatory details require updating, write to the CKYC Registry Helpdesk at helpdesk@ckycindia.in or call 022-61102592 / 022-50623300.", true),
+            noteRow("4. Please ensure all tick boxes, blank fields, signatures and documentary details are completed before submission.", false),
+          ],
+        }),
+      ],
+    }],
+  });
   return doc;
 }
 
@@ -1400,29 +1868,94 @@ function renderApp() {
 
       // MDF details
       (needsMDF(state.docRequirement) ? (
-        '<div class="card"><div class="chd"><h2>\ud83d\udcc4 Merchant Declaration Form (MDF)</h2><button class="reset-link" ' + on("click", () => resetSection("mdf")) + '>Reset section</button></div><div class="cbd">' +
-          '<div class="g2">' +
-            '<div class="f"><label>Signatory Name *</label><input class="' + (errs.mdfAuthName ? "err" : "") + '" value="' + attr(state.mdfAuthName) + '" ' + on("input", (e) => { state.mdfAuthName = e.target.value; scheduleSave(); }) + " /></div>" +
-            (state.onboardingType === "salesforce" && state.entityType === "company" ? '<div class="f"><label>Signatory Designation *</label><select class="' + (errs.mdfAuthDesignation ? "err" : "") + '" ' + on("change", (e) => { state.mdfAuthDesignation = e.target.value; rerender(); }) + '>' + option("Director","Director",state.mdfAuthDesignation || "Director") + option("Managing Director","Managing Director",state.mdfAuthDesignation) + option("Company Secretary","Company Secretary",state.mdfAuthDesignation) + option("CEO","CEO",state.mdfAuthDesignation) + '</select></div>' : state.onboardingType === "salesforce" && state.entityType === "partnership" ? '<div class="f"><label>Signatory Designation</label><input value="Partner" disabled /></div>' : '<div class="f"><label>Signatory Designation *</label><input class="' + (errs.mdfAuthDesignation ? "err" : "") + '" value="' + attr(state.mdfAuthDesignation) + '" ' + on("input", (e) => { state.mdfAuthDesignation = e.target.value; scheduleSave(); }) + " /></div>") +
-            '<div class="f"><label>Signatory PAN *</label><input class="' + (errs.mdfAuthPan ? "err" : "") + '" maxlength="10" value="' + attr(state.mdfAuthPan) + '" ' + on("input", (e) => { state.mdfAuthPan = e.target.value.toUpperCase(); scheduleSave(); }) + " /></div>" +
-            '<div class="f"><label>Mobile Number *</label><input type="tel" maxlength="10" class="' + (errs.mdfMobile ? "err" : "") + '" value="' + attr(state.mdfMobile) + '" ' + on("input", (e) => { state.mdfMobile = e.target.value.replace(/\\D/g,"").slice(0,10); scheduleSave(); }) + " /></div>" +
-            '<div class="f"><label>Email' + (state.onboardingType === "salesforce" ? " *" : " (optional)") + '</label><input type="email" class="' + (errs.mdfEmail ? "err" : "") + '" value="' + attr(state.mdfEmail) + '" ' + on("input", (e) => { state.mdfEmail = e.target.value; scheduleSave(); }) + " /></div>" +
-            '<div class="f"><label>Person with Disability?</label><select ' + on("change",(e)=>{state.mdfPwd=e.target.value;rerender();}) + '>' + option("no","No",state.mdfPwd)+option("yes","Yes",state.mdfPwd)+'</select></div>' +
-            (state.mdfPwd === "yes" ? '<div class="f"><label>Disability Type *</label><input value="'+attr(state.mdfPwdType)+'" '+on("input",(e)=>{state.mdfPwdType=e.target.value;scheduleSave();})+' /></div><div class="f"><label>Disability Percentage *</label><input type="number" min="1" max="100" class="'+(errs.mdfPwdPct?"err":"")+'" value="'+attr(state.mdfPwdPct)+'" '+on("input",(e)=>{state.mdfPwdPct=e.target.value;scheduleSave();})+' /></div>' : '') +
-            '<div class="f"><label>TAN Status</label><select ' + on("change", (e) => { state.mdfTanStatus = e.target.value; rerender(); }) + ">" + option("no_tan","Not liable for TAN",state.mdfTanStatus) + option("has_tan","Holds TAN",state.mdfTanStatus) + "</select></div>" +
-            (state.mdfTanStatus === "has_tan" ? '<div class="f"><label>TAN Number *</label><input class="'+(errs.mdfTanNum?"err":"")+'" maxlength="10" value="' + attr(state.mdfTanNum) + '" ' + on("input", (e) => { state.mdfTanNum = e.target.value.toUpperCase(); scheduleSave(); }) + " /></div>" : "") +
-            (state.onboardingType === "salesforce" ? (
-              '<div class="f"><label>Father\'s Name *</label><input class="'+(errs.mdfFatherName?"err":"")+'" value="'+attr(state.mdfFatherName)+'" '+on("input",(e)=>{state.mdfFatherName=e.target.value;scheduleSave();})+' /></div>' +
-              '<div class="f"><label>KYC Address Proof</label><select '+on("change",(e)=>{state.mdfKycDoc=e.target.value;rerender();})+'>'+option("aadhaar","Aadhaar (masked)",state.mdfKycDoc)+option("dl","Driving License",state.mdfKycDoc)+option("voterid","Voter ID",state.mdfKycDoc)+'</select></div>' +
-              '<div class="f"><label>GST Status</label><select ' + on("change", (e) => { state.mdfGstStatus = e.target.value; rerender(); }) + ">" + option("no_gst","No GST Registration",state.mdfGstStatus) + option("has_gst","Holds GST",state.mdfGstStatus) + "</select></div>" +
-              (state.mdfGstStatus === "has_gst" ? '<div class="f"><label>GSTIN *</label><input class="'+(errs.mdfGstNum?"err":"")+'" maxlength="15" value="' + attr(state.mdfGstNum) + '" ' + on("input", (e) => { state.mdfGstNum = e.target.value.toUpperCase(); scheduleSave(); }) + " /></div>" : "") +
-              '<div class="f"><label>Entity Nature</label><select '+on("change",(e)=>{state.mdfEntityNature=e.target.value;rerender();})+'>'+option("government","Government organization",state.mdfEntityNature)+option("ngo","NGO / Charitable institution",state.mdfEntityNature)+option("na","NA",state.mdfEntityNature)+'</select></div>'
-            ) : "") +
-            '<div class="f"><label>Is any covered person a PEP? *</label><select class="'+(errs.mdfPepStatus?"err":"")+'" '+on("change",(e)=>{state.mdfPepStatus=e.target.value;rerender();})+'>'+option("","Select",state.mdfPepStatus)+option("yes","Yes",state.mdfPepStatus)+option("no","No",state.mdfPepStatus)+'</select></div>' +
-            '<div class="f"><label>Place *</label><input class="'+(errs.mdfPlace?"err":"")+'" value="' + attr(state.mdfPlace) + '" ' + on("input", (e) => { state.mdfPlace = e.target.value; scheduleSave(); }) + " /></div>" +
-            '<div class="f"><label>Date *</label><input type="date" class="'+(errs.mdfDateRaw?"err":"")+'" value="' + attr(state.mdfDateRaw) + '" ' + on("change", (e) => { state.mdfDateRaw = e.target.value; scheduleSave(); }) + " /></div>" +
-          "</div>" +
-        "</div></div>"
+        state.onboardingType === "salesforce" ? (
+          '<div class="card"><div class="chd"><h2>\ud83d\udcc4 Merchant Declaration Form (MDF)</h2><button class="reset-link" ' + on("click", () => resetSection("mdf")) + '>Reset section</button></div><div class="cbd">' +
+            '<div class="divider" style="margin-top:0">A. Authorised Signatory Details</div>' +
+            '<div class="g2">' +
+              '<div class="f"><label>Signatory Name *</label><input class="' + (errs.mdfAuthName ? "err" : "") + '" value="' + attr(state.mdfAuthName) + '" ' + on("input", (e) => { state.mdfAuthName = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfAuthName ? '<span class="err-msg">' + esc(errs.mdfAuthName) + "</span>" : "") + "</div>" +
+              (state.entityType === "company"
+                ? '<div class="f"><label>Signatory Designation *</label><select class="' + (errs.mdfAuthDesignation ? "err" : "") + '" ' + on("change", (e) => { state.mdfAuthDesignation = e.target.value; rerender(); }) + '>' + option("Director","Director",state.mdfAuthDesignation || "Director") + option("Managing Director","Managing Director",state.mdfAuthDesignation) + option("Company Secretary","Company Secretary",state.mdfAuthDesignation) + option("CEO","CEO",state.mdfAuthDesignation) + '</select></div>'
+                : '<div class="f"><label>Signatory Designation</label><input value="Partner" disabled /></div>') +
+              '<div class="f"><label>Signatory PAN *</label><input class="' + (errs.mdfAuthPan ? "err" : "") + '" maxlength="10" value="' + attr(state.mdfAuthPan) + '" ' + on("input", (e) => { state.mdfAuthPan = e.target.value.toUpperCase(); scheduleSave(); }) + ' />' + (errs.mdfAuthPan ? '<span class="err-msg">' + esc(errs.mdfAuthPan) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Mobile Number (registered with PhonePe) *</label><input type="tel" maxlength="10" class="' + (errs.mdfMobile ? "err" : "") + '" value="' + attr(state.mdfMobile) + '" ' + on("input", (e) => { state.mdfMobile = e.target.value.replace(/\D/g,"").slice(0,10); scheduleSave(); }) + ' />' + (errs.mdfMobile ? '<span class="err-msg">' + esc(errs.mdfMobile) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Email ID (registered with PhonePe) *</label><input type="email" class="' + (errs.mdfEmail ? "err" : "") + '" value="' + attr(state.mdfEmail) + '" ' + on("input", (e) => { state.mdfEmail = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfEmail ? '<span class="err-msg">' + esc(errs.mdfEmail) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Father\'s Name (of Authorised Signatory) *</label><input class="' + (errs.mdfFatherName ? "err" : "") + '" value="' + attr(state.mdfFatherName) + '" ' + on("input", (e) => { state.mdfFatherName = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfFatherName ? '<span class="err-msg">' + esc(errs.mdfFatherName) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Individual KYC Document (alongside mandatory PAN)</label><select ' + on("change", (e) => { state.mdfKycDoc = e.target.value; rerender(); }) + ">" +
+                option("aadhaar", "Aadhaar (masked except last 4 digits)", state.mdfKycDoc) +
+                option("dl", "Driving License", state.mdfKycDoc) +
+                option("voterid", "Voter ID", state.mdfKycDoc) +
+              "</select></div>" +
+              '<div class="f"><label>Person with Disability (PwD)</label><select ' + on("change", (e) => { state.mdfPwd = e.target.value; rerender(); }) + ">" +
+                option("no", "No", state.mdfPwd) +
+                option("yes", "Yes", state.mdfPwd) +
+              "</select></div>" +
+              (state.mdfPwd === "yes" ? (
+                '<div class="f"><label>Type of Disability *</label><input value="' + attr(state.mdfPwdType) + '" ' + on("input", (e) => { state.mdfPwdType = e.target.value; scheduleSave(); }) + ' /></div>' +
+                '<div class="f"><label>Percentage of Disability *</label><input type="number" min="1" max="100" class="' + (errs.mdfPwdPct ? "err" : "") + '" value="' + attr(state.mdfPwdPct) + '" ' + on("input", (e) => { state.mdfPwdPct = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfPwdPct ? '<span class="err-msg">' + esc(errs.mdfPwdPct) + "</span>" : "") + "</div>"
+              ) : "") +
+            "</div>" +
+
+            '<div class="divider">B. Merchant and Business Details</div>' +
+            '<div class="g2">' +
+              '<div class="f s2"><label>Entity Type</label><select ' + on("change", (e) => { state.mdfEntityType = e.target.value; scheduleSave(); }) + ">" +
+                option("auto", "Auto (" + (MDF_ENTITY_TYPES.find((et) => et.id === formData.mdfEffectiveEntityType) || { label: "" }).label + ")", state.mdfEntityType) +
+                MDF_ENTITY_TYPES.map((et) => option(et.id, et.label, state.mdfEntityType)).join("") +
+              "</select><span class=\"hint\">Defaults to the Entity Type selected earlier; choose Not Applicable or another category if required.</span></div>" +
+              '<div class="f"><label>1. TAN Registration Status</label><select ' + on("change", (e) => { state.mdfTanStatus = e.target.value; rerender(); }) + ">" + option("no_tan", "Not liable for TAN", state.mdfTanStatus) + option("has_tan", "Merchant holds a TAN", state.mdfTanStatus) + "</select></div>" +
+              (state.mdfTanStatus === "has_tan" ? '<div class="f"><label>TAN Number *</label><input class="' + (errs.mdfTanNum ? "err" : "") + '" maxlength="10" value="' + attr(state.mdfTanNum) + '" ' + on("input", (e) => { state.mdfTanNum = e.target.value.toUpperCase(); scheduleSave(); }) + ' />' + (errs.mdfTanNum ? '<span class="err-msg">' + esc(errs.mdfTanNum) + "</span>" : "") + "</div>" : "") +
+              '<div class="f"><label>2. GST Registration Status</label><select ' + on("change", (e) => { state.mdfGstStatus = e.target.value; rerender(); }) + ">" + option("no_gst", "No GST Registration", state.mdfGstStatus) + option("has_gst", "Registered (Holds GSTIN)", state.mdfGstStatus) + "</select></div>" +
+              (state.mdfGstStatus === "has_gst" ? '<div class="f"><label>GSTIN *</label><input class="' + (errs.mdfGstNum ? "err" : "") + '" maxlength="15" value="' + attr(state.mdfGstNum) + '" ' + on("input", (e) => { state.mdfGstNum = e.target.value.toUpperCase(); scheduleSave(); }) + ' />' + (errs.mdfGstNum ? '<span class="err-msg">' + esc(errs.mdfGstNum) + "</span>" : "") + "</div>" : "") +
+              '<div class="f s2"><label>3. Business PAN Number *</label><input class="' + (errs.mdfBusinessPan ? "err" : "") + '" maxlength="10" placeholder="e.g. AABCP1234C" value="' + attr(state.mdfBusinessPan) + '" ' + on("input", (e) => { state.mdfBusinessPan = e.target.value.toUpperCase(); scheduleSave(); }) + ' />' + (errs.mdfBusinessPan ? '<span class="err-msg">' + esc(errs.mdfBusinessPan) + "</span>" : "") + "</div>" +
+              '<div class="f s2"><label>4. Entity Category & Nature of Business \u2014 Industry / Business Profession *</label><input class="' + (errs.mdfIndustry ? "err" : "") + '" placeholder="e.g. Retail Electronics, Restaurant, Software Services" value="' + attr(state.mdfIndustry) + '" ' + on("input", (e) => { state.mdfIndustry = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfIndustry ? '<span class="err-msg">' + esc(errs.mdfIndustry) + "</span>" : "") + "</div>" +
+              '<div class="f s2"><label>Entity Category (NA is auto-checked by default)</label><div class="rg">' +
+                '<label><input type="checkbox" ' + (state.mdfCatGov ? "checked" : "") + " " + on("change", (e) => { state.mdfCatGov = e.target.checked; if (e.target.checked) state.mdfCatNa = false; scheduleSave(); rerender(); }) + " /> Government organization</label>" +
+                '<label><input type="checkbox" ' + (state.mdfCatNgo ? "checked" : "") + " " + on("change", (e) => { state.mdfCatNgo = e.target.checked; if (e.target.checked) state.mdfCatNa = false; scheduleSave(); rerender(); }) + " /> NGO / Charitable institution</label>" +
+                '<label><input type="checkbox" ' + (state.mdfCatNa ? "checked" : "") + " " + on("change", (e) => { state.mdfCatNa = e.target.checked; if (e.target.checked) { state.mdfCatGov = false; state.mdfCatNgo = false; } scheduleSave(); rerender(); }) + " /> NA</label>" +
+              '</div>' + (errs.mdfEntityCat ? '<span class="err-msg">' + esc(errs.mdfEntityCat) + "</span>" : "") + "</div>" +
+              '<div class="f s2"><label>5. Politically Exposed Person (PEP) Declaration *</label>' +
+                '<div class="hint" style="margin-bottom:6px;color:var(--txt);font-weight:600">Is any personnel, director, officer, family member or close associate of the Merchant or its beneficial owners a PEP?</div>' +
+                '<div class="rg">' +
+                  '<label><input type="radio" name="mdfPepStatus" ' + (state.mdfPepStatus === "yes" ? "checked" : "") + " " + on("change", () => { state.mdfPepStatus = "yes"; scheduleSave(); rerender(); }) + " /> Yes</label>" +
+                  '<label><input type="radio" name="mdfPepStatus" ' + (state.mdfPepStatus === "no" ? "checked" : "") + " " + on("change", () => { state.mdfPepStatus = "no"; scheduleSave(); rerender(); }) + " /> No</label>" +
+                "</div>" +
+                '<span class="hint">' + esc(MDF_PEP_DEFINITION) + "</span>" +
+                (errs.mdfPepStatus ? '<span class="err-msg">' + esc(errs.mdfPepStatus) + "</span>" : "") +
+              "</div>" +
+              '<div class="f s2"><label>6. Business URL Details \u2014 Website URL (optional, primarily for online services)</label><input type="url" placeholder="https://example.com" value="' + attr(state.mdfWebsiteUrl) + '" ' + on("input", (e) => { state.mdfWebsiteUrl = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Android App URL (optional)</label><input type="url" placeholder="https://play.google.com/store/apps/..." value="' + attr(state.mdfAndroidUrl) + '" ' + on("input", (e) => { state.mdfAndroidUrl = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>iOS App URL (optional)</label><input type="url" placeholder="https://apps.apple.com/..." value="' + attr(state.mdfIosUrl) + '" ' + on("input", (e) => { state.mdfIosUrl = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>7. Merchant Annual Turnover \u2014 Financial Year *</label><input class="' + (errs.mdfTurnoverFY ? "err" : "") + '" placeholder="e.g. FY 2025-26" value="' + attr(state.mdfTurnoverFY) + '" ' + on("input", (e) => { state.mdfTurnoverFY = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfTurnoverFY ? '<span class="err-msg">' + esc(errs.mdfTurnoverFY) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Annual Turnover Slab *</label><select class="' + (errs.mdfTurnoverSlab ? "err" : "") + '" ' + on("change", (e) => { state.mdfTurnoverSlab = e.target.value; scheduleSave(); }) + ">" +
+                option("", "-- Select turnover slab --", state.mdfTurnoverSlab) +
+                MDF_TURNOVER_SLABS.map((s) => option(s.id, s.label, state.mdfTurnoverSlab)).join("") +
+              "</select>" + (errs.mdfTurnoverSlab ? '<span class="err-msg">' + esc(errs.mdfTurnoverSlab) + "</span>" : "") + "</div>" +
+            "</div>" +
+
+            '<div class="divider">C. Declaration & Signing</div>' +
+            '<div class="info-blue">Generated MDF includes the RBI Master Direction (RBI/DPSS/2025-26/141 dated September 15, 2026) context, CKYCR &amp; government portal authorization, and ongoing written PEP notification commitment.</div>' +
+            '<div class="g2">' +
+              '<div class="f"><label>Place *</label><input class="' + (errs.mdfPlace ? "err" : "") + '" value="' + attr(state.mdfPlace) + '" ' + on("input", (e) => { state.mdfPlace = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfPlace ? '<span class="err-msg">' + esc(errs.mdfPlace) + "</span>" : "") + "</div>" +
+              '<div class="f"><label>Date *</label><input type="date" class="' + (errs.mdfDateRaw ? "err" : "") + '" value="' + attr(state.mdfDateRaw) + '" ' + on("change", (e) => { state.mdfDateRaw = e.target.value; scheduleSave(); }) + ' />' + (errs.mdfDateRaw ? '<span class="err-msg">' + esc(errs.mdfDateRaw) + "</span>" : "") + "</div>" +
+            "</div>" +
+          "</div></div>"
+        ) : (
+          '<div class="card"><div class="chd"><h2>\ud83d\udcc4 ACE OSV (MDF)</h2><button class="reset-link" ' + on("click", () => resetSection("mdf")) + '>Reset section</button></div><div class="cbd">' +
+            '<div class="g2">' +
+              '<div class="f"><label>Signatory Name *</label><input class="' + (errs.mdfAuthName ? "err" : "") + '" value="' + attr(state.mdfAuthName) + '" ' + on("input", (e) => { state.mdfAuthName = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Signatory Designation *</label><input class="' + (errs.mdfAuthDesignation ? "err" : "") + '" value="' + attr(state.mdfAuthDesignation) + '" ' + on("input", (e) => { state.mdfAuthDesignation = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Signatory PAN *</label><input class="' + (errs.mdfAuthPan ? "err" : "") + '" maxlength="10" value="' + attr(state.mdfAuthPan) + '" ' + on("input", (e) => { state.mdfAuthPan = e.target.value.toUpperCase(); scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Mobile Number *</label><input type="tel" maxlength="10" class="' + (errs.mdfMobile ? "err" : "") + '" value="' + attr(state.mdfMobile) + '" ' + on("input", (e) => { state.mdfMobile = e.target.value.replace(/\\D/g,"").slice(0,10); scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Email (optional)</label><input type="email" class="' + (errs.mdfEmail ? "err" : "") + '" value="' + attr(state.mdfEmail) + '" ' + on("input", (e) => { state.mdfEmail = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Person with Disability?</label><select ' + on("change",(e)=>{state.mdfPwd=e.target.value;rerender();}) + '>' + option("no","No",state.mdfPwd)+option("yes","Yes",state.mdfPwd)+'</select></div>' +
+              (state.mdfPwd === "yes" ? '<div class="f"><label>Disability Type *</label><input value="'+attr(state.mdfPwdType)+'" '+on("input",(e)=>{state.mdfPwdType=e.target.value;scheduleSave();})+' /></div><div class="f"><label>Disability Percentage *</label><input type="number" min="1" max="100" class="'+(errs.mdfPwdPct?"err":"")+'" value="'+attr(state.mdfPwdPct)+'" '+on("input",(e)=>{state.mdfPwdPct=e.target.value;scheduleSave();})+' /></div>' : '') +
+              '<div class="f"><label>TAN Status</label><select ' + on("change", (e) => { state.mdfTanStatus = e.target.value; rerender(); }) + ">" + option("no_tan","Not liable for TAN",state.mdfTanStatus) + option("has_tan","Holds TAN",state.mdfTanStatus) + "</select></div>" +
+              (state.mdfTanStatus === "has_tan" ? '<div class="f"><label>TAN Number *</label><input class="'+(errs.mdfTanNum?"err":"")+'" maxlength="10" value="' + attr(state.mdfTanNum) + '" ' + on("input", (e) => { state.mdfTanNum = e.target.value.toUpperCase(); scheduleSave(); }) + " /></div>" : "") +
+              '<div class="f"><label>Is any covered person a PEP? *</label><select class="'+(errs.mdfPepStatus?"err":"")+'" '+on("change",(e)=>{state.mdfPepStatus=e.target.value;rerender();})+'>'+option("","Select",state.mdfPepStatus)+option("yes","Yes",state.mdfPepStatus)+option("no","No",state.mdfPepStatus)+'</select></div>' +
+              '<div class="f"><label>Place *</label><input class="'+(errs.mdfPlace?"err":"")+'" value="' + attr(state.mdfPlace) + '" ' + on("input", (e) => { state.mdfPlace = e.target.value; scheduleSave(); }) + " /></div>" +
+              '<div class="f"><label>Date *</label><input type="date" class="'+(errs.mdfDateRaw?"err":"")+'" value="' + attr(state.mdfDateRaw) + '" ' + on("change", (e) => { state.mdfDateRaw = e.target.value; scheduleSave(); }) + " /></div>" +
+            "</div>" +
+          "</div></div>"
+        )
       ) : "") +
 
       pageActions('<button class="btn btn-s" ' + on("click", () => { state.step = 2; rerender(); }) + '>\u2190 Back</button>', '<button class="btn btn-p" ' + on("click", () => { validateDataEntry(); if (state.formValidated) { state.step = 4; rerender(); } }) + '>Review & Generate \u2192</button>')
@@ -1442,6 +1975,16 @@ function renderApp() {
         '<tr><td>Legal Name</td><td>' + esc(state.firmName) + "</td></tr>" +
         '<tr><td>Registered Address</td><td>' + esc(state.regAddress) + "</td></tr>" +
         (needsResolution(state.docRequirement) ? '<tr><td>Authorised Signatory</td><td>' + esc(formData.authSignatoryName) + "</td></tr>" : "") +
+        (needsMDF(state.docRequirement) && state.onboardingType === "salesforce" ? (
+          '<tr class="hd"><td colspan="2">MDF DETAILS</td></tr>' +
+          '<tr><td>Signatory / PAN</td><td>' + esc(state.mdfAuthName) + " (" + esc(formData.mdfAuthPan) + ")</td></tr>" +
+          '<tr><td>Business PAN</td><td>' + esc(formData.mdfBusinessPan) + "</td></tr>" +
+          '<tr><td>Entity Type</td><td>' + esc((MDF_ENTITY_TYPES.find((et) => et.id === formData.mdfEffectiveEntityType) || { label: "" }).label) + "</td></tr>" +
+          '<tr><td>Industry / Profession</td><td>' + esc(state.mdfIndustry) + "</td></tr>" +
+          '<tr><td>Entity Category</td><td>' + esc([state.mdfCatGov ? "Government organization" : null, state.mdfCatNgo ? "NGO / Charitable institution" : null, state.mdfCatNa ? "NA" : null].filter(Boolean).join(", ")) + "</td></tr>" +
+          '<tr><td>PEP Status</td><td>' + (state.mdfPepStatus === "yes" ? "Yes" : "No") + "</td></tr>" +
+          '<tr><td>Annual Turnover</td><td>' + esc(state.mdfTurnoverFY) + " \u2014 " + esc((MDF_TURNOVER_SLABS.find((s) => s.id === state.mdfTurnoverSlab) || { label: "" }).label) + "</td></tr>"
+        ) : "") +
       "</table></div></div>" +
       '<div class="gen-box">' +
         '<h3>\ud83c\udf89 Ready to Generate</h3><p>Preview, download Word, or download a clean A4 PDF. Print remains available inside preview.</p>' +
