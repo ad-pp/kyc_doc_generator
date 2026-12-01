@@ -1009,13 +1009,15 @@ async function buildMDF(d) {
   const mp = (children, opts = {}) => new Paragraph({ children, spacing: { after: 90 }, ...opts });
   const box = (checked) => (checked ? "\u2611" : "\u2610");
 
+  const PAGE_W = 10200;
+  const HALF_W = 5100;
   const mCell = (content, w, opts = {}) => {
     const children = Array.isArray(content)
       ? content
       : [new Paragraph({ children: [typeof content === "string" ? mt(content) : content], spacing: { after: 0 } })];
     return new TableCell({
       borders: mBdrs,
-      margins: { top: 65, bottom: 65, left: 110, right: 110 },
+      margins: { top: 60, bottom: 60, left: 110, right: 110 },
       width: { size: w, type: WidthType.DXA },
       ...opts,
       children,
@@ -1032,8 +1034,46 @@ async function buildMDF(d) {
           columnSpan: 2,
           borders: mBdrs,
           shading: { fill: TINT, type: ShadingType.CLEAR },
-          margins: { top: 70, bottom: 70, left: 110, right: 110 },
-          width: { size: 10080, type: WidthType.DXA },
+          margins: { top: 65, bottom: 65, left: 110, right: 110 },
+          width: { size: PAGE_W, type: WidthType.DXA },
+          children,
+        }),
+      ],
+    });
+  };
+
+  // Compact Section B helpers so Salesforce MDF's 29-row table fits cleanly on one A4 page
+  const bSize = isACE ? 20 : 18;
+  const bNoteSize = isACE ? 17 : 16;
+  const bPadV = isACE ? 55 : 34;
+  const bSubPadV = isACE ? 60 : 40;
+  const bt = (text, opts = {}) => mt(text, { size: bSize, ...opts });
+  const bu = (text, blankLen = 24, opts = {}) => mu(text, blankLen, { size: bSize, ...opts });
+  const bCell = (content, w, opts = {}) => {
+    const children = Array.isArray(content)
+      ? content
+      : [new Paragraph({ children: [typeof content === "string" ? bt(content) : content], spacing: { after: 0 } })];
+    return new TableCell({
+      borders: mBdrs,
+      margins: { top: bPadV, bottom: bPadV, left: 100, right: 100 },
+      width: { size: w, type: WidthType.DXA },
+      ...opts,
+      children,
+    });
+  };
+  const bSubHeader = (childrenOrText) => {
+    const children = Array.isArray(childrenOrText)
+      ? [new Paragraph({ children: childrenOrText, spacing: { after: 0 } })]
+      : [new Paragraph({ children: [bt(childrenOrText, { bold: true, color: PURPLE })], spacing: { after: 0 } })];
+    return new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          columnSpan: 2,
+          borders: mBdrs,
+          shading: { fill: TINT, type: ShadingType.CLEAR },
+          margins: { top: bSubPadV, bottom: bSubPadV, left: 100, right: 100 },
+          width: { size: PAGE_W, type: WidthType.DXA },
           children,
         }),
       ],
@@ -1043,9 +1083,9 @@ async function buildMDF(d) {
   const mdfHeader = new Header({
     children: [
       new Table({
-        width: { size: 10080, type: WidthType.DXA },
+        width: { size: PAGE_W, type: WidthType.DXA },
         layout: TableLayoutType.FIXED,
-        columnWidths: [4000, 6080],
+        columnWidths: [4000, PAGE_W - 4000],
         borders: noBdrs,
         rows: [
           new TableRow({
@@ -1058,7 +1098,7 @@ async function buildMDF(d) {
               }),
               new TableCell({
                 borders: noBdrs,
-                width: { size: 6080, type: WidthType.DXA },
+                width: { size: PAGE_W - 4000, type: WidthType.DXA },
                 children: [new Paragraph({ children: [mt("PHONEPE | MERCHANT DECLARATION", { bold: true, size: 18, color: PURPLE })], alignment: AlignmentType.RIGHT, spacing: { after: 0 } })],
               }),
             ],
@@ -1091,8 +1131,8 @@ async function buildMDF(d) {
       new TableCell({
         borders: noBdrs,
         shading: shaded ? { fill: ROW_ALT, type: ShadingType.CLEAR } : undefined,
-        margins: { top: 65, bottom: 65, left: 110, right: 110 },
-        width: { size: 10080, type: WidthType.DXA },
+        margins: { top: 60, bottom: 60, left: 110, right: 110 },
+        width: { size: PAGE_W, type: WidthType.DXA },
         children: [new Paragraph({ children: [mt(text, { size: 18 })], spacing: { after: 0 } })],
       }),
     ],
@@ -1107,7 +1147,7 @@ async function buildMDF(d) {
       properties: {
         page: {
           size: { width: 11906, height: 16838 },
-          margin: { top: 1000, right: 900, bottom: 900, left: 900 },
+          margin: { top: 760, right: 850, bottom: 720, left: 850, header: 360, footer: 360 },
         },
       },
       headers: { default: mdfHeader },
@@ -1126,9 +1166,9 @@ async function buildMDF(d) {
           spacing: { after: 140 },
         }),
         new Table({
-          width: { size: 10080, type: WidthType.DXA },
+          width: { size: PAGE_W, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
-          columnWidths: [10080],
+          columnWidths: [PAGE_W],
           borders: noBdrs,
           rows: [
             new TableRow({
@@ -1138,7 +1178,7 @@ async function buildMDF(d) {
                   borders: noBdrs,
                   shading: { fill: TINT, type: ShadingType.CLEAR },
                   margins: { top: 100, bottom: 100, left: 140, right: 140 },
-                  width: { size: 10080, type: WidthType.DXA },
+                  width: { size: PAGE_W, type: WidthType.DXA },
                   children: [
                     new Paragraph({ children: [mt("To", { bold: true, color: PURPLE })], spacing: { after: 40 } }),
                     new Paragraph({ children: [mt("PhonePe Limited (formerly known as \u201cPhonePe Private Limited\u201d) (\"PhonePe\")", { bold: true })], spacing: { after: 20 } }),
@@ -1176,18 +1216,18 @@ async function buildMDF(d) {
           spacing: { before: 60, after: 80 },
         }),
         new Table({
-          width: { size: 10080, type: WidthType.DXA },
+          width: { size: PAGE_W, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
-          columnWidths: [5040, 5040],
+          columnWidths: [HALF_W, HALF_W],
           rows: [
-            new TableRow({ cantSplit: true, children: [mCell("1. Mobile number (registered with PhonePe for onboarding)", 5040), mCell([new Paragraph({ children: [mu(d.mdfMobile, 30)], spacing: { after: 0 } })], 5040)] }),
-            new TableRow({ cantSplit: true, children: [mCell("2. Email ID (registered with PhonePe for onboarding)", 5040), mCell([new Paragraph({ children: [mu(d.mdfEmail, 30)], spacing: { after: 0 } })], 5040)] }),
+            new TableRow({ cantSplit: true, children: [mCell("1. Mobile number (registered with PhonePe for onboarding)", HALF_W), mCell([new Paragraph({ children: [mu(d.mdfMobile, 30)], spacing: { after: 0 } })], HALF_W)] }),
+            new TableRow({ cantSplit: true, children: [mCell("2. Email ID (registered with PhonePe for onboarding)", HALF_W), mCell([new Paragraph({ children: [mu(d.mdfEmail, 30)], spacing: { after: 0 } })], HALF_W)] }),
             ...(!isACE ? [
               mSubHeader("3. Individual KYC documents"),
               new TableRow({
                 cantSplit: true,
                 children: [
-                  mCell([new Paragraph({ children: [mt("\u2611 PAN Card (Mandatory)")], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+                  mCell([new Paragraph({ children: [mt("\u2611 PAN Card (Mandatory)")], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 }),
                 ],
               }),
               new TableRow({
@@ -1198,14 +1238,14 @@ async function buildMDF(d) {
                     new Paragraph({ children: [mt(box(d.mdfKycDoc === "aadhaar") + " Aadhaar (masked except the last 4 digits)")], spacing: { after: 30 } }),
                     new Paragraph({ children: [mt(box(d.mdfKycDoc === "dl") + " Driving License")], spacing: { after: 30 } }),
                     new Paragraph({ children: [mt(box(d.mdfKycDoc === "voterid" || d.mdfKycDoc === "voter") + " Voter ID")], spacing: { after: 0 } }),
-                  ], 10080, { columnSpan: 2 }),
+                  ], PAGE_W, { columnSpan: 2 }),
                 ],
               }),
             ] : []),
-            new TableRow({ cantSplit: true, children: [mCell((isACE ? "3" : "4") + ". Person with Disability (PwD) \u2014 Type of Disability", 5040), mCell([new Paragraph({ children: [mu(d.mdfPwd === "yes" ? d.mdfPwdType : "N/A", 30)], spacing: { after: 0 } })], 5040)] }),
-            new TableRow({ cantSplit: true, children: [mCell("Percentage of Disability", 5040), mCell([new Paragraph({ children: [mu(pwdPctDisplay, 30)], spacing: { after: 0 } })], 5040)] }),
+            new TableRow({ cantSplit: true, children: [mCell((isACE ? "3" : "4") + ". Person with Disability (PwD) \u2014 Type of Disability", HALF_W), mCell([new Paragraph({ children: [mu(d.mdfPwd === "yes" ? d.mdfPwdType : "N/A", 30)], spacing: { after: 0 } })], HALF_W)] }),
+            new TableRow({ cantSplit: true, children: [mCell("Percentage of Disability", HALF_W), mCell([new Paragraph({ children: [mu(pwdPctDisplay, 30)], spacing: { after: 0 } })], HALF_W)] }),
             ...(!isACE ? [
-              new TableRow({ cantSplit: true, children: [mCell("5. Father's Name (of the Authorised Signatory)", 5040), mCell([new Paragraph({ children: [mu(d.mdfFatherName, 30)], spacing: { after: 0 } })], 5040)] }),
+              new TableRow({ cantSplit: true, children: [mCell("5. Father's Name (of the Authorised Signatory)", HALF_W), mCell([new Paragraph({ children: [mu(d.mdfFatherName, 30)], spacing: { after: 0 } })], HALF_W)] }),
             ] : []),
           ],
         }),
@@ -1214,135 +1254,135 @@ async function buildMDF(d) {
         new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
         new Paragraph({
           children: [mt("B. Merchant and Business Details", { bold: true, size: 22, color: PURPLE })],
-          spacing: { after: 80 },
+          spacing: { after: 60 },
         }),
         new Table({
-          width: { size: 10080, type: WidthType.DXA },
+          width: { size: PAGE_W, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
-          columnWidths: [5040, 5040],
+          columnWidths: [HALF_W, HALF_W],
           rows: [
             ...(!isACE ? [
-              mSubHeader("Entity type"),
+              bSubHeader("Entity type"),
               ...entityPairs.map(([left, right]) => new TableRow({
                 cantSplit: true,
                 children: [
-                  mCell(box(d.mdfEffectiveEntityType === left.id) + " " + left.label, 5040),
-                  mCell(box(d.mdfEffectiveEntityType === right.id) + " " + right.label, 5040),
+                  bCell(box(d.mdfEffectiveEntityType === left.id) + " " + left.label, HALF_W),
+                  bCell(box(d.mdfEffectiveEntityType === right.id) + " " + right.label, HALF_W),
                 ],
               })),
             ] : []),
-            mSubHeader("1. TAN registration status / TAN number"),
+            bSubHeader("1. TAN registration status / TAN number"),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell([
-                  new Paragraph({ children: [mt(box(d.mdfTanStatus === "has_tan") + " Merchant holds a TAN.")], spacing: { after: 30 } }),
-                  new Paragraph({ children: [mt("TAN: "), mu(d.mdfTanStatus === "has_tan" ? d.mdfTanNum : "", 18)], spacing: { after: 0 } }),
-                ], 5040),
-                mCell(box(d.mdfTanStatus === "no_tan") + " Merchant does not hold TAN because it is not liable to deduct or collect tax at source.", 5040),
+                bCell([
+                  new Paragraph({ children: [bt(box(d.mdfTanStatus === "has_tan") + " Merchant holds a TAN.")], spacing: { after: 15 } }),
+                  new Paragraph({ children: [bt("TAN: "), bu(d.mdfTanStatus === "has_tan" ? d.mdfTanNum : "", 18)], spacing: { after: 0 } }),
+                ], HALF_W),
+                bCell(box(d.mdfTanStatus === "no_tan") + " Merchant does not hold TAN because it is not liable to deduct or collect tax at source.", HALF_W),
               ],
             }),
             ...(!isACE ? [
-              mSubHeader("2. GST registration status / GSTIN"),
+              bSubHeader("2. GST registration status / GSTIN"),
               new TableRow({
                 cantSplit: true,
                 children: [
-                  mCell([
-                    new Paragraph({ children: [mt(box(d.mdfGstStatus === "has_gst") + " Registered")], spacing: { after: 30 } }),
-                    new Paragraph({ children: [mt("GSTIN: "), mu(d.mdfGstStatus === "has_gst" ? d.mdfGstNum : "", 18)], spacing: { after: 0 } }),
-                  ], 5040),
-                  mCell(box(d.mdfGstStatus === "no_gst") + " Merchant does not have GST registration.", 5040),
+                  bCell([
+                    new Paragraph({ children: [bt(box(d.mdfGstStatus === "has_gst") + " Registered")], spacing: { after: 15 } }),
+                    new Paragraph({ children: [bt("GSTIN: "), bu(d.mdfGstStatus === "has_gst" ? d.mdfGstNum : "", 18)], spacing: { after: 0 } }),
+                  ], HALF_W),
+                  bCell(box(d.mdfGstStatus === "no_gst") + " Merchant does not have GST registration.", HALF_W),
                 ],
               }),
             ] : []),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell((isACE ? "2" : "3") + ". Business PAN number", 5040),
-                mCell([new Paragraph({ children: [mu(d.mdfBusinessPan, 22)], spacing: { after: 0 } })], 5040),
+                bCell((isACE ? "2" : "3") + ". Business PAN number", HALF_W),
+                bCell([new Paragraph({ children: [bu(d.mdfBusinessPan, 22)], spacing: { after: 0 } })], HALF_W),
               ],
             }),
-            mSubHeader((isACE ? "3" : "4") + ". Entity category and nature of business"),
+            bSubHeader((isACE ? "3" : "4") + ". Entity category and nature of business"),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell([new Paragraph({ children: [mt("Industry / Business Profession: "), mu(d.mdfIndustry, 44)], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
-              ],
-            }),
-            new TableRow({
-              cantSplit: true,
-              children: [
-                mCell(box(d.mdfCatGov) + " Government organization", 5040),
-                mCell(box(d.mdfCatNgo) + " NGO / Charitable institution", 5040),
+                bCell([new Paragraph({ children: [bt("Industry / Business Profession: "), bu(d.mdfIndustry, 44)], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 }),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell(box(d.mdfCatNa) + " NA", 5040),
-                mCell("", 5040),
-              ],
-            }),
-            mSubHeader((isACE ? "4" : "5") + ". Politically Exposed Person (PEP) Declaration"),
-            new TableRow({
-              cantSplit: true,
-              children: [
-                mCell([new Paragraph({ children: [mt("Is any personnel, director, officer, family member or close associate of the Merchant or its beneficial owners a PEP?", { bold: true })], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+                bCell(box(d.mdfCatGov) + " Government organization", HALF_W),
+                bCell(box(d.mdfCatNgo) + " NGO / Charitable institution", HALF_W),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell(box(d.mdfPepStatus === "yes") + " Yes", 5040),
-                mCell(box(d.mdfPepStatus === "no") + " No", 5040),
+                bCell(box(d.mdfCatNa) + " NA", HALF_W),
+                bCell("", HALF_W),
+              ],
+            }),
+            bSubHeader((isACE ? "4" : "5") + ". Politically Exposed Person (PEP) Declaration"),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                bCell([new Paragraph({ children: [bt("Is any personnel, director, officer, family member or close associate of the Merchant or its beneficial owners a PEP?", { bold: true })], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 }),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell([new Paragraph({
+                bCell(box(d.mdfPepStatus === "yes") + " Yes", HALF_W),
+                bCell(box(d.mdfPepStatus === "no") + " No", HALF_W),
+              ],
+            }),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                bCell([new Paragraph({
                   children: [
-                    mt("PEP", { bold: true, size: 17, color: MUTED }),
-                    mt(" means an ", { size: 17, color: MUTED }),
-                    mt("individual who is or has been entrusted with prominent public functions by a foreign country", { bold: true, size: 17, color: MUTED }),
-                    mt(", including heads of state or government, senior politicians, senior government, judicial or military officers, senior executives of state-owned corporations and important political party officials.", { size: 17, color: MUTED }),
+                    mt("PEP", { bold: true, size: bNoteSize, color: MUTED }),
+                    mt(" means an ", { size: bNoteSize, color: MUTED }),
+                    mt("individual who is or has been entrusted with prominent public functions by a foreign country", { bold: true, size: bNoteSize, color: MUTED }),
+                    mt(", including heads of state or government, senior politicians, senior government, judicial or military officers, senior executives of state-owned corporations and important political party officials.", { size: bNoteSize, color: MUTED }),
                   ],
                   spacing: { after: 0 },
-                })], 10080, { columnSpan: 2 }),
+                })], PAGE_W, { columnSpan: 2 }),
               ],
             }),
             ...(!isACE ? [
-              mSubHeader("6. Business URL details (where applicable, primarily for online services)"),
-              new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("Website URL: "), mu(d.mdfWebsiteUrl, 52)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
-              new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("Android app URL: "), mu(d.mdfAndroidUrl, 48)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
-              new TableRow({ cantSplit: true, children: [mCell([new Paragraph({ children: [mt("iOS app URL: "), mu(d.mdfIosUrl, 52)], spacing: { after: 0 } })], 10080, { columnSpan: 2 })] }),
+              bSubHeader("6. Business URL details (where applicable, primarily for online services)"),
+              new TableRow({ cantSplit: true, children: [bCell([new Paragraph({ children: [bt("Website URL: "), bu(d.mdfWebsiteUrl, 52)], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 })] }),
+              new TableRow({ cantSplit: true, children: [bCell([new Paragraph({ children: [bt("Android app URL: "), bu(d.mdfAndroidUrl, 48)], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 })] }),
+              new TableRow({ cantSplit: true, children: [bCell([new Paragraph({ children: [bt("iOS app URL: "), bu(d.mdfIosUrl, 52)], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 })] }),
             ] : []),
-            mSubHeader([mt((isACE ? "5" : "7") + ". Merchant annual turnover (Financial Year): ", { bold: true, color: PURPLE }), mu(d.mdfTurnoverFY, 18, { color: PURPLE })]),
+            bSubHeader([bt((isACE ? "5" : "7") + ". Merchant annual turnover (Financial Year): ", { bold: true, color: PURPLE }), bu(d.mdfTurnoverFY, 18, { color: PURPLE })]),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell(box(d.mdfTurnoverSlab === "upto_20l") + " Up to \u20b920 Lakhs", 5040),
-                mCell("", 5040),
+                bCell(box(d.mdfTurnoverSlab === "upto_20l") + " Up to \u20b920 Lakhs", HALF_W),
+                bCell("", HALF_W),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell(box(d.mdfTurnoverSlab === "20l_40l") + " More than \u20b920 Lakhs up to \u20b940 Lakhs", 5040),
-                mCell(box(d.mdfTurnoverSlab === "40l_1cr") + " More than \u20b940 Lakhs up to \u20b91 Crore", 5040),
+                bCell(box(d.mdfTurnoverSlab === "20l_40l") + " More than \u20b920 Lakhs up to \u20b940 Lakhs", HALF_W),
+                bCell(box(d.mdfTurnoverSlab === "40l_1cr") + " More than \u20b940 Lakhs up to \u20b91 Crore", HALF_W),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell(box(d.mdfTurnoverSlab === "1cr_50cr") + " More than \u20b91 Crore up to \u20b950 Crores", 5040),
-                mCell(box(d.mdfTurnoverSlab === "above_50cr") + " More than \u20b950 Crores", 5040),
+                bCell(box(d.mdfTurnoverSlab === "1cr_50cr") + " More than \u20b91 Crore up to \u20b950 Crores", HALF_W),
+                bCell(box(d.mdfTurnoverSlab === "above_50cr") + " More than \u20b950 Crores", HALF_W),
               ],
             }),
             new TableRow({
               cantSplit: true,
               children: [
-                mCell([new Paragraph({ children: [mt("The declared turnover may be supplemented by the business profile, category and transaction history for business segmentation, categorization and risk assessment.", { size: 17, color: MUTED })], spacing: { after: 0 } })], 10080, { columnSpan: 2 }),
+                bCell([new Paragraph({ children: [mt("The declared turnover may be supplemented by the business profile, category and transaction history for business segmentation, categorization and risk assessment.", { size: bNoteSize, color: MUTED })], spacing: { after: 0 } })], PAGE_W, { columnSpan: 2 }),
               ],
             }),
           ],
@@ -1351,9 +1391,9 @@ async function buildMDF(d) {
         // ---- PAGE 3 ----
         new Paragraph({ children: [new PageBreak()], spacing: { after: 0 } }),
         new Table({
-          width: { size: 10080, type: WidthType.DXA },
+          width: { size: PAGE_W, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
-          columnWidths: [10080],
+          columnWidths: [PAGE_W],
           borders: noBdrs,
           rows: [
             new TableRow({
@@ -1363,7 +1403,7 @@ async function buildMDF(d) {
                   borders: noBdrs,
                   shading: { fill: TINT, type: ShadingType.CLEAR },
                   margins: { top: 80, bottom: 80, left: 120, right: 120 },
-                  width: { size: 10080, type: WidthType.DXA },
+                  width: { size: PAGE_W, type: WidthType.DXA },
                   children: [new Paragraph({ children: [mt("C. Declaration and Authorization", { bold: true, size: 22, color: PURPLE })], spacing: { after: 0 } })],
                 }),
               ],
@@ -1391,9 +1431,9 @@ async function buildMDF(d) {
           mp([mt("Place: "), mu(d.mdfPlace, 24)], { spacing: { after: 0 } }),
         ] : [
           new Table({
-            width: { size: 10080, type: WidthType.DXA },
+            width: { size: PAGE_W, type: WidthType.DXA },
             layout: TableLayoutType.FIXED,
-            columnWidths: [5280, 4800],
+            columnWidths: [5400, PAGE_W - 5400],
             borders: noBdrs,
             rows: [
               new TableRow({
@@ -1401,7 +1441,7 @@ async function buildMDF(d) {
                 children: [
                   new TableCell({
                     borders: noBdrs,
-                    width: { size: 5280, type: WidthType.DXA },
+                    width: { size: 5400, type: WidthType.DXA },
                     margins: { top: 40, bottom: 40, left: 0, right: 200 },
                     children: [
                       mp([mt("Yours faithfully,", { bold: true })], { spacing: { after: 120 } }),
@@ -1416,7 +1456,7 @@ async function buildMDF(d) {
                   new TableCell({
                     borders: noBdrs,
                     shading: { fill: TINT, type: ShadingType.CLEAR },
-                    width: { size: 4800, type: WidthType.DXA },
+                    width: { size: PAGE_W - 5400, type: WidthType.DXA },
                     margins: { top: 120, bottom: 120, left: 160, right: 160 },
                     children: [
                       new Paragraph({ alignment: AlignmentType.CENTER, children: [mt("PICTURE OF AUTHORISED SIGNATORY", { bold: true, size: 18, color: PURPLE })], spacing: { after: 1100 } }),
@@ -1435,9 +1475,9 @@ async function buildMDF(d) {
           spacing: { before: 280, after: 100 },
         }),
         new Table({
-          width: { size: 10080, type: WidthType.DXA },
+          width: { size: PAGE_W, type: WidthType.DXA },
           layout: TableLayoutType.FIXED,
-          columnWidths: [10080],
+          columnWidths: [PAGE_W],
           borders: noBdrs,
           rows: [
             noteRow("1. \u201cGovernment company\u201d means a company in which not less than 51% of the paid-up share capital is held by the Central Government, by a State Government or Governments, or partly by the Central Government and partly by one or more State Governments; this includes a subsidiary of such a Government company.", true),
